@@ -1,7 +1,7 @@
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useEffect } from 'react'
-import { Bold, Italic, Code, List, ListOrdered, Quote, Minus } from 'lucide-react'
+import { useEffect, useState, useRef } from 'react'
+import { Bold, Italic, Code, List, ListOrdered, Quote, Minus, ChevronDown } from 'lucide-react'
 
 interface RichTextEditorProps {
   content: string
@@ -18,6 +18,8 @@ export default function RichTextEditor({
   placeholder = '',
   className = ''
 }: RichTextEditorProps): React.JSX.Element {
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -61,13 +63,91 @@ export default function RichTextEditor({
     }
   }, [content, editor])
 
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent): void => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false)
+      }
+    }
+
+    if (isDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+      return () => document.removeEventListener('mousedown', handleClickOutside)
+    }
+    return undefined
+  }, [isDropdownOpen])
+
   if (!editor) {
     return <div>Loading...</div>
+  }
+
+  const getTextStyleLabel = (): string => {
+    if (editor.isActive('heading', { level: 1 })) return 'Heading 1'
+    if (editor.isActive('heading', { level: 2 })) return 'Heading 2'
+    if (editor.isActive('heading', { level: 3 })) return 'Heading 3'
+    return 'Text'
   }
 
   return (
     <div className="rich-text-editor">
       <div className="editor-toolbar">
+        <div className="text-style-dropdown" ref={dropdownRef}>
+          <button
+            type="button"
+            className="text-style-button"
+            title="Text Style"
+            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+          >
+            <span>{getTextStyleLabel()}</span>
+            <ChevronDown size={14} />
+          </button>
+          {isDropdownOpen && (
+            <div className="text-style-menu">
+              <button
+                type="button"
+                onClick={() => {
+                  editor.chain().focus().setParagraph().run()
+                  setIsDropdownOpen(false)
+                }}
+                className={!editor.isActive('heading') ? 'is-active' : ''}
+              >
+                <span className="style-preview style-text">Text</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  editor.chain().focus().toggleHeading({ level: 1 }).run()
+                  setIsDropdownOpen(false)
+                }}
+                className={editor.isActive('heading', { level: 1 }) ? 'is-active' : ''}
+              >
+                <span className="style-preview style-h1">Heading 1</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  editor.chain().focus().toggleHeading({ level: 2 }).run()
+                  setIsDropdownOpen(false)
+                }}
+                className={editor.isActive('heading', { level: 2 }) ? 'is-active' : ''}
+              >
+                <span className="style-preview style-h2">Heading 2</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  editor.chain().focus().toggleHeading({ level: 3 }).run()
+                  setIsDropdownOpen(false)
+                }}
+                className={editor.isActive('heading', { level: 3 }) ? 'is-active' : ''}
+              >
+                <span className="style-preview style-h3">Heading 3</span>
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="toolbar-separator" />
         <button
           onClick={() => editor.chain().focus().toggleBold().run()}
           className={editor.isActive('bold') ? 'is-active' : ''}
