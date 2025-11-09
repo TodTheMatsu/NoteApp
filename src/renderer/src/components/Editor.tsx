@@ -24,7 +24,7 @@ interface EditorProps {
   onPageUpdate: (page: Page) => void
 }
 
-export default function Editor({ page, onPageUpdate }: EditorProps) {
+export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.Element {
   const [blocks, setBlocks] = useState<Block[]>(page?.blocks || [])
 
   const sensors = useSensors(
@@ -39,7 +39,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps) {
     setBlocks(page?.blocks || [])
   }, [page?.id, page?.blocks])
 
-  const handleDragEnd = (event: DragEndEvent) => {
+  const handleDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event
 
     if (over && active.id !== over.id) {
@@ -54,7 +54,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps) {
     }
   }
 
-  const updateBlock = (index: number, updatedBlock: Block) => {
+  const updateBlock = (index: number, updatedBlock: Block): void => {
     const newBlocks = [...blocks]
     newBlocks[index] = updatedBlock
     setBlocks(newBlocks)
@@ -63,7 +63,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps) {
     }
   }
 
-  const deleteBlock = (index: number) => {
+  const deleteBlock = (index: number): void => {
     const newBlocks = blocks.filter((_, i) => i !== index)
     setBlocks(newBlocks)
     if (page) {
@@ -71,7 +71,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps) {
     }
   }
 
-  const addBlock = (index: number, type: BlockType = 'paragraph') => {
+  const addBlock = (index: number, type: BlockType = 'paragraph'): void => {
     const newBlock: Block = {
       id: uuidv4(),
       type,
@@ -84,7 +84,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps) {
     }
   }
 
-  const moveBlockUp = (index: number) => {
+  const moveBlockUp = (index: number): void => {
     if (index === 0) return
     const newBlocks = [...blocks]
     ;[newBlocks[index - 1], newBlocks[index]] = [newBlocks[index], newBlocks[index - 1]]
@@ -94,7 +94,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps) {
     }
   }
 
-  const moveBlockDown = (index: number) => {
+  const moveBlockDown = (index: number): void => {
     if (index === blocks.length - 1) return
     const newBlocks = [...blocks]
     ;[newBlocks[index], newBlocks[index + 1]] = [newBlocks[index + 1], newBlocks[index]]
@@ -104,7 +104,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps) {
     }
   }
 
-  const updateTitle = (newTitle: string) => {
+  const updateTitle = (newTitle: string): void => {
     if (page) {
       onPageUpdate({ ...page, title: newTitle, updatedAt: Date.now() })
     }

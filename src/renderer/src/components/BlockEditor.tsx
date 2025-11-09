@@ -19,7 +19,7 @@ export default function BlockEditor({
   onAddBlock,
   onMoveUp,
   onMoveDown
-}: BlockEditorProps) {
+}: BlockEditorProps): React.JSX.Element {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -50,9 +50,10 @@ export default function BlockEditor({
         inputRef.current.focus()
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [block.id])
 
-  const handleKeyDown = (e: KeyboardEvent) => {
+  const handleKeyDown = (e: KeyboardEvent): void => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       onAddBlock('paragraph')
@@ -68,7 +69,7 @@ export default function BlockEditor({
     }
   }
 
-  const handleChange = (value: string) => {
+  const handleChange = (value: string): void => {
     // Check for markdown shortcuts
     if (value.startsWith('# ')) {
       onUpdate({ ...block, type: 'heading1', content: value.slice(2) })
@@ -110,7 +111,7 @@ export default function BlockEditor({
     }
   }
 
-  const renderBlock = () => {
+  const renderBlock = (): React.JSX.Element => {
     const commonProps = {
       value: block.content,
       onChange: (e) => handleChange(e.target.value),

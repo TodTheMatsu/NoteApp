@@ -16,7 +16,7 @@ export default function Sidebar({
   onPageSelect,
   onPageCreate,
   onPageDelete
-}: SidebarProps) {
+}: SidebarProps): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('')
 
   const filteredPages = pages.filter((page) =>
