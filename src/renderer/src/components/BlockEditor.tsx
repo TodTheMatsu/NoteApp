@@ -2,6 +2,7 @@ import { useEffect, useRef, KeyboardEvent } from 'react'
 import { Block } from '../types'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import RichTextEditor from './RichTextEditor'
 
 interface BlockEditorProps {
   block: Block
@@ -65,24 +66,7 @@ export default function BlockEditor({
   }
 
   const handleChange = (value: string): void => {
-    // Check for markdown shortcuts
-    if (value.startsWith('# ')) {
-      onUpdate({ ...block, type: 'heading1', content: value.slice(2) })
-    } else if (value.startsWith('## ')) {
-      onUpdate({ ...block, type: 'heading2', content: value.slice(3) })
-    } else if (value.startsWith('### ')) {
-      onUpdate({ ...block, type: 'heading3', content: value.slice(4) })
-    } else if (value.startsWith('- ')) {
-      onUpdate({ ...block, type: 'bulletList', content: value.slice(2) })
-    } else if (value.startsWith('1. ')) {
-      onUpdate({ ...block, type: 'numberedList', content: value.slice(3) })
-    } else if (value.startsWith('```')) {
-      onUpdate({ ...block, type: 'code', content: value.slice(3) })
-    } else if (value.startsWith('> ')) {
-      onUpdate({ ...block, type: 'quote', content: value.slice(2) })
-    } else {
-      onUpdate({ ...block, content: value })
-    }
+    onUpdate({ ...block, content: value })
   }
 
   const getPlaceholder = (): string => {
@@ -153,7 +137,15 @@ export default function BlockEditor({
           </div>
         )
       default:
-        return <textarea {...commonProps} ref={textareaRef} className="block-input paragraph" />
+        return (
+          <RichTextEditor
+            content={block.content}
+            onChange={(value) => handleChange(value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Type '/' for commands"
+            className="paragraph"
+          />
+        )
     }
   }
 

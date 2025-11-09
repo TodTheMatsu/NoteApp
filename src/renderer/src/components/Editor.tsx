@@ -30,6 +30,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
   const [isSelecting, setIsSelecting] = useState(false)
   const [selectionStart, setSelectionStart] = useState({ x: 0, y: 0 })
   const [selectionEnd, setSelectionEnd] = useState({ x: 0, y: 0 })
+  const [copiedBlocks, setCopiedBlocks] = useState<Block[]>([])
   const editorContentRef = useRef<HTMLDivElement>(null)
 
   const sensors = useSensors(
@@ -52,7 +53,9 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
       target.tagName === 'BUTTON' ||
-      target.closest('.drag-handle')
+      target.closest('.drag-handle') ||
+      target.closest('.ProseMirror') || // Don't interfere with rich text selection
+      target.closest('.rich-text-editor') // Don't interfere with toolbar clicks
     ) {
       return
     }
@@ -141,6 +144,74 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
     }
   }
 
+  const copySelectedBlocks = (): void => {
+    if (selectedBlocks.size > 0) {
+      const blocksToCopy = blocks.filter((block) => selectedBlocks.has(block.id))
+      setCopiedBlocks(blocksToCopy)
+    }
+  }
+
+  const pasteBlocks = (): void => {
+    if (copiedBlocks.length > 0) {
+      // Find the last selected block index, or append to end
+      const lastSelectedIndex =
+        selectedBlocks.size > 0
+          ? Math.max(
+              ...Array.from(selectedBlocks).map((id) => blocks.findIndex((b) => b.id === id))
+            )
+          : blocks.length - 1
+
+      // Create new blocks with new IDs
+      const newBlocks = copiedBlocks.map((block) => ({
+        ...block,
+        id: uuidv4()
+      }))
+
+      const updatedBlocks = [
+        ...blocks.slice(0, lastSelectedIndex + 1),
+        ...newBlocks,
+        ...blocks.slice(lastSelectedIndex + 1)
+      ]
+
+      setBlocks(updatedBlocks)
+      if (page) {
+        onPageUpdate({ ...page, blocks: updatedBlocks, updatedAt: Date.now() })
+      }
+
+      // Select the newly pasted blocks
+      setSelectedBlocks(new Set(newBlocks.map((b) => b.id)))
+    }
+  }
+
+  const duplicateSelectedBlocks = (): void => {
+    if (selectedBlocks.size > 0) {
+      const blocksToDuplicate = blocks.filter((block) => selectedBlocks.has(block.id))
+      const lastSelectedIndex = Math.max(
+        ...Array.from(selectedBlocks).map((id) => blocks.findIndex((b) => b.id === id))
+      )
+
+      // Create duplicates with new IDs
+      const duplicatedBlocks = blocksToDuplicate.map((block) => ({
+        ...block,
+        id: uuidv4()
+      }))
+
+      const updatedBlocks = [
+        ...blocks.slice(0, lastSelectedIndex + 1),
+        ...duplicatedBlocks,
+        ...blocks.slice(lastSelectedIndex + 1)
+      ]
+
+      setBlocks(updatedBlocks)
+      if (page) {
+        onPageUpdate({ ...page, blocks: updatedBlocks, updatedAt: Date.now() })
+      }
+
+      // Select the duplicated blocks
+      setSelectedBlocks(new Set(duplicatedBlocks.map((b) => b.id)))
+    }
+  }
+
   // Handle keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
@@ -150,6 +221,30 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
           deleteSelectedBlocks()
         } else if (e.key === 'Escape') {
           setSelectedBlocks(new Set())
+        } else if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+          e.preventDefault()
+          copySelectedBlocks()
+        } else if ((e.ctrlKey || e.metaKey) && e.key === 'x') {
+          e.preventDefault()
+          copySelectedBlocks()
+          deleteSelectedBlocks()
+        } else if ((e.ctrlKey || e.metaKey) && e.key === 'd') {
+          e.preventDefault()
+          duplicateSelectedBlocks()
+        }
+      }
+
+      // Paste works even without selection
+      if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
+        // Check if we're not inside a text input
+        const activeElement = document.activeElement
+        if (
+          activeElement?.tagName !== 'INPUT' &&
+          activeElement?.tagName !== 'TEXTAREA' &&
+          !activeElement?.closest('.ProseMirror')
+        ) {
+          e.preventDefault()
+          pasteBlocks()
         }
       }
     }
@@ -157,7 +252,7 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBlocks, blocks, page])
+  }, [selectedBlocks, blocks, page, copiedBlocks])
 
   // Handle mouse up globally to catch releases outside the window
   useEffect(() => {
