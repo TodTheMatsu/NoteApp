@@ -1,5 +1,5 @@
 import { useEffect, useRef, KeyboardEvent } from 'react'
-import { Block, BlockType } from '../types'
+import { Block } from '../types'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
@@ -7,7 +7,6 @@ interface BlockEditorProps {
   block: Block
   onUpdate: (block: Block) => void
   onDelete: () => void
-  onAddBlock: (type: BlockType) => void
   onMoveUp: () => void
   onMoveDown: () => void
 }
@@ -16,7 +15,6 @@ export default function BlockEditor({
   block,
   onUpdate,
   onDelete,
-  onAddBlock,
   onMoveUp,
   onMoveDown
 }: BlockEditorProps): React.JSX.Element {
@@ -54,10 +52,7 @@ export default function BlockEditor({
   }, [block.id])
 
   const handleKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      onAddBlock('paragraph')
-    } else if (e.key === 'Backspace' && block.content === '') {
+    if (e.key === 'Backspace' && block.content === '') {
       e.preventDefault()
       onDelete()
     } else if (e.key === 'ArrowUp' && e.ctrlKey) {

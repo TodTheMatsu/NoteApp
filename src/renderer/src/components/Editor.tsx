@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import { Block, BlockType, Page } from '../types'
 import BlockEditor from './BlockEditor'
@@ -26,6 +26,11 @@ interface EditorProps {
 
 export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.Element {
   const [blocks, setBlocks] = useState<Block[]>(page?.blocks || [])
+  const [selectedBlocks, setSelectedBlocks] = useState<Set<string>>(new Set())
+  const [isSelecting, setIsSelecting] = useState(false)
+  const [selectionStart, setSelectionStart] = useState({ x: 0, y: 0 })
+  const [selectionEnd, setSelectionEnd] = useState({ x: 0, y: 0 })
+  const editorContentRef = useRef<HTMLDivElement>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -37,7 +42,134 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
   // Update blocks when page changes
   useEffect(() => {
     setBlocks(page?.blocks || [])
+    setSelectedBlocks(new Set()) // Clear selection when page changes
   }, [page?.id, page?.blocks])
+
+  const handleMouseDown = (e: React.MouseEvent): void => {
+    // Don't start selection if clicking on inputs, textareas, or buttons
+    const target = e.target as HTMLElement
+    if (
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'BUTTON' ||
+      target.closest('.drag-handle')
+    ) {
+      return
+    }
+
+    setIsSelecting(true)
+    setSelectionStart({ x: e.clientX, y: e.clientY })
+    setSelectionEnd({ x: e.clientX, y: e.clientY })
+    setSelectedBlocks(new Set()) // Clear previous selection
+  }
+
+  const handleMouseMove = (e: React.MouseEvent): void => {
+    if (isSelecting) {
+      setSelectionEnd({ x: e.clientX, y: e.clientY })
+
+      // Calculate which blocks are in the selection
+      const rect = editorContentRef.current?.getBoundingClientRect()
+      if (!rect) return
+
+      const selectionBox = {
+        left: Math.min(selectionStart.x, e.clientX),
+        right: Math.max(selectionStart.x, e.clientX),
+        top: Math.min(selectionStart.y, e.clientY),
+        bottom: Math.max(selectionStart.y, e.clientY)
+      }
+
+      const newSelectedBlocks = new Set<string>()
+      blocks.forEach((block) => {
+        const blockElement = document.querySelector(`[data-block-id="${block.id}"]`)
+        if (blockElement) {
+          const blockRect = blockElement.getBoundingClientRect()
+          // Check if block intersects with selection box
+          if (
+            blockRect.left < selectionBox.right &&
+            blockRect.right > selectionBox.left &&
+            blockRect.top < selectionBox.bottom &&
+            blockRect.bottom > selectionBox.top
+          ) {
+            newSelectedBlocks.add(block.id)
+          }
+        }
+      })
+      setSelectedBlocks(newSelectedBlocks)
+    }
+  }
+
+  const handleMouseUp = (): void => {
+    setIsSelecting(false)
+  }
+
+  const handleBlockClick = (blockId: string, e: React.MouseEvent): void => {
+    if (e.ctrlKey || e.metaKey) {
+      // Toggle selection with Ctrl/Cmd
+      const newSelection = new Set(selectedBlocks)
+      if (newSelection.has(blockId)) {
+        newSelection.delete(blockId)
+      } else {
+        newSelection.add(blockId)
+      }
+      setSelectedBlocks(newSelection)
+    } else if (e.shiftKey) {
+      // Select range with Shift
+      const currentIndex = blocks.findIndex((b) => b.id === blockId)
+      const selectedIndices = Array.from(selectedBlocks).map((id) =>
+        blocks.findIndex((b) => b.id === id)
+      )
+      if (selectedIndices.length > 0) {
+        const minIndex = Math.min(...selectedIndices, currentIndex)
+        const maxIndex = Math.max(...selectedIndices, currentIndex)
+        const rangeBlocks = blocks.slice(minIndex, maxIndex + 1).map((b) => b.id)
+        setSelectedBlocks(new Set(rangeBlocks))
+      }
+    } else {
+      // Clear selection if clicking without modifier
+      setSelectedBlocks(new Set())
+    }
+  }
+
+  const deleteSelectedBlocks = (): void => {
+    if (selectedBlocks.size > 0) {
+      const newBlocks = blocks.filter((block) => !selectedBlocks.has(block.id))
+      setBlocks(newBlocks)
+      if (page) {
+        onPageUpdate({ ...page, blocks: newBlocks, updatedAt: Date.now() })
+      }
+      setSelectedBlocks(new Set())
+    }
+  }
+
+  // Handle keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if (selectedBlocks.size > 0) {
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault()
+          deleteSelectedBlocks()
+        } else if (e.key === 'Escape') {
+          setSelectedBlocks(new Set())
+        }
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedBlocks, blocks, page])
+
+  // Handle mouse up globally to catch releases outside the window
+  useEffect(() => {
+    const handleGlobalMouseUp = (): void => {
+      if (isSelecting) {
+        setIsSelecting(false)
+      }
+    }
+
+    document.addEventListener('mouseup', handleGlobalMouseUp)
+    return () => document.removeEventListener('mouseup', handleGlobalMouseUp)
+  }, [isSelecting])
 
   const handleDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event
@@ -121,7 +253,12 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
   }
 
   return (
-    <div className="editor">
+    <div
+      className="editor"
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+    >
       <div className="editor-header">
         <input
           type="text"
@@ -132,30 +269,45 @@ export default function Editor({ page, onPageUpdate }: EditorProps): React.JSX.E
         />
       </div>
 
-      <div className="editor-content">
+      <div className="editor-content" ref={editorContentRef}>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
             {blocks.map((block, index) => (
-              <BlockEditor
+              <div
                 key={block.id}
-                block={block}
-                onUpdate={(updatedBlock) => updateBlock(index, updatedBlock)}
-                onDelete={() => deleteBlock(index)}
-                onAddBlock={(type) => addBlock(index, type)}
-                onMoveUp={() => moveBlockUp(index)}
-                onMoveDown={() => moveBlockDown(index)}
-              />
+                data-block-id={block.id}
+                className={selectedBlocks.has(block.id) ? 'block-selected' : ''}
+                onClick={(e) => handleBlockClick(block.id, e)}
+              >
+                <BlockEditor
+                  block={block}
+                  onUpdate={(updatedBlock) => updateBlock(index, updatedBlock)}
+                  onDelete={() => deleteBlock(index)}
+                  onMoveUp={() => moveBlockUp(index)}
+                  onMoveDown={() => moveBlockDown(index)}
+                />
+              </div>
             ))}
           </SortableContext>
         </DndContext>
 
-        {blocks.length === 0 && (
-          <button className="add-block-button" onClick={() => addBlock(-1)}>
-            <Plus size={20} />
-            <span>Add a block</span>
-          </button>
-        )}
+        <button className="add-block-button" onClick={() => addBlock(blocks.length - 1)}>
+          <Plus size={20} />
+          <span>Add a block</span>
+        </button>
       </div>
+
+      {isSelecting && (
+        <div
+          className="selection-box"
+          style={{
+            left: Math.min(selectionStart.x, selectionEnd.x),
+            top: Math.min(selectionStart.y, selectionEnd.y),
+            width: Math.abs(selectionEnd.x - selectionStart.x),
+            height: Math.abs(selectionEnd.y - selectionStart.y)
+          }}
+        />
+      )}
     </div>
   )
 }
